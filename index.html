@@ -101,6 +101,19 @@ svg{display:block}
 /* ---------- ledger ---------- */
 .cats.lt{margin-top:-6px;margin-bottom:14px}
 .seg.lm{margin:2px 0 14px}
+.seg.lm button{font-size:15px}
+.filters.ls{margin:4px 0 0}
+.entry .nm span.dt{color:var(--sub)}
+.tov{display:block;width:100%;text-align:left;background:var(--pink-weak);border-radius:16px;padding:14px 16px;margin-bottom:12px}
+.tov .th{display:flex;align-items:baseline;justify-content:space-between;gap:10px}
+.tov .th b{font-size:17px;font-weight:600;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tov .th small{color:var(--sub);font-size:13px;flex-shrink:0}
+.tov .big{font-size:24px;font-weight:700;margin:8px 0 2px}
+.tov .big label{display:block;font-size:12px;font-weight:400;color:var(--sub);margin-bottom:2px}
+.tov .row2{display:flex;gap:14px;flex-wrap:wrap;font-size:13px;color:#55555c;margin-top:6px}
+.tov .row2 .in{color:var(--red)}
+.tov .warn{font-size:12px;color:var(--sub);margin-top:6px}
+.tov.untag{background:var(--bg2)}
 .month{display:flex;align-items:center;justify-content:center;gap:22px;margin:2px 0 18px}
 .month .mbtn{position:relative;background:var(--bg2);border-radius:22px;height:44px;padding:0 20px;display:flex;align-items:center;gap:8px;font-size:19px;font-weight:700}
 .month .mbtn input{position:absolute;inset:0;opacity:0;width:100%}
@@ -285,9 +298,9 @@ let draftExtra = [];  // tags typed/selected during this edit: stay visible afte
 const today = () => { const d=new Date(); return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate()); };
 const pad = n => String(n).padStart(2,'0');
 const S = { tab:'cabinet', seg:'collect', cat:'全部', sort:'recent', view:'list', q:'', searching:false,
-  month: today().slice(0,7), lf:'all', ltag:'全部', lmode:'all', showTotal:false };
+  month: today().slice(0,7), lf:'all', ltag:'全部', lmode:'all', lsort:'dateDesc', tsort:'order', showTotal:false };
 try { Object.assign(S, JSON.parse(localStorage.getItem('kitty-ui')||'{}'), {q:'',searching:false}); } catch(e){}
-function saveUI(){ try{ localStorage.setItem('kitty-ui', JSON.stringify({view:S.view,sort:S.sort,tab:S.tab})); }catch(e){} }
+function saveUI(){ try{ localStorage.setItem('kitty-ui', JSON.stringify({view:S.view,sort:S.sort,tab:S.tab,lsort:S.lsort,tsort:S.tsort})); }catch(e){} }
 
 /* ================= helpers ================= */
 const $ = s => document.querySelector(s);
@@ -421,13 +434,21 @@ function filtered(){
     recent:(a,b)=>b.createdAt-a.createdAt,
     oldest:(a,b)=>a.createdAt-b.createdAt,
     buyDate:(a,b)=>(b.buyDate||'').localeCompare(a.buyDate||'')||b.createdAt-a.createdAt,
+    buyDateAsc:(a,b)=>(a.buyDate||'9999').localeCompare(b.buyDate||'9999')||a.createdAt-b.createdAt,
+    sellDate:(a,b)=>(b.sellDate||'').localeCompare(a.sellDate||'')||b.createdAt-a.createdAt,
+    sellDesc:(a,b)=>(b.sellPrice||0)-(a.sellPrice||0),
+    sellAsc:(a,b)=>(a.sellPrice||0)-(b.sellPrice||0),
     priceDesc:(a,b)=>(b.buyPrice||0)-(a.buyPrice||0),
     priceAsc:(a,b)=>(a.buyPrice||0)-(b.buyPrice||0),
     name:(a,b)=>(a.name||'').localeCompare(b.name||'','zh'),
   };
-  return list.sort(by[S.sort]||by.recent);
+  return list.sort(by[sortKey()]||by.recent);
 }
-const SORTS = {recent:'最近收录',oldest:'最早收录',buyDate:'购买日期',priceDesc:'价格从高到低',priceAsc:'价格从低到高',name:'名称'};
+const SORTS = {recent:'最近收录',oldest:'最早收录',buyDate:'购买日期 新→旧',buyDateAsc:'购买日期 旧→新',
+  priceDesc:'买入价 高→低',priceAsc:'买入价 低→高',sellDate:'卖出日期 新→旧',sellDesc:'卖出价 高→低',sellAsc:'卖出价 低→高',name:'名称'};
+const SOLD_SORTS = ['sellDate','sellDesc','sellAsc'];
+const sortOpts = () => Object.keys(SORTS).filter(k => S.seg==='sold' || !SOLD_SORTS.includes(k));
+const sortKey = () => sortOpts().includes(S.sort) ? S.sort : 'recent';
 
 function tagChips(i){
   return (i.tags||[]).map(t => `<span class="chip p">${esc(t)}</span>`).join('') || '<span class="chip s">未分类</span>';
@@ -514,8 +535,8 @@ function renderCabinet(){
   </div>
   <div class="cats">${['全部',...tags].map(c=>`<button data-cat="${esc(c)}" class="${S.cat===c?'on':''}">${esc(c)}</button>`).join('')}</div>
   <div class="filters">
-    <label class="pick"><span>${SORTS[S.sort]}</span>${ICON.down}
-      <select id="sortSel">${Object.entries(SORTS).map(([k,v])=>`<option value="${k}" ${S.sort===k?'selected':''}>${v}</option>`).join('')}</select></label>
+    <label class="pick"><span>排序：${SORTS[sortKey()]}</span>${ICON.down}
+      <select id="sortSel">${sortOpts().map(k=>`<option value="${k}" ${sortKey()===k?'selected':''}>${SORTS[k]}</option>`).join('')}</select></label>
   </div>`;
   return h + `<div id="listArea">${listHTML(list)}</div>`;
 }
@@ -547,7 +568,60 @@ function sumHTML(map, cls){
   const sym = CUR[k0]||k0+' ';
   return `<div class="v ${cls}"><small>${sym}</small>${map[k0].toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2})}${rest.map(k=>`<span class="x">+ ${money2(map[k],k)}</span>`).join('')}</div>`;
 }
+const LSORTS = {dateDesc:'日期 新→旧',dateAsc:'日期 旧→新',amtDesc:'金额 高→低',amtAsc:'金额 低→高'};
+const TSORTS = {order:'标签顺序',value:'收藏价值 高→低',count:'件数 多→少',sell:'卖出合计 高→低'};
+const addTo = (map, cur, v) => { map[cur] = (map[cur]||0) + v; };
+const mapTotal = map => Object.values(map).reduce((a,b)=>a+b,0);
+function moneyMap(map){
+  const ks = Object.keys(map).sort((a,b)=>(a==='CNY'?-1:b==='CNY'?1:0));
+  return ks.length ? ks.map(k=>money2(map[k],k)).join(' + ') : money2(0,'CNY');
+}
+function tagStats(list){
+  const st = {n:list.length, nC:0, nS:0, value:{}, buy:{}, sell:{}, noPrice:0};
+  for (const i of list){
+    const cur = i.currency||'CNY';
+    if (i.status==='sold') st.nS++; else st.nC++;
+    if (isNum(i.buyPrice)) { addTo(st.buy, cur, i.buyPrice); if (i.status!=='sold') addTo(st.value, cur, i.buyPrice); }
+    else if (i.status!=='sold') st.noPrice++;
+    if (i.status==='sold' && isNum(i.sellPrice)) addTo(st.sell, cur, i.sellPrice);
+  }
+  return st;
+}
+function tovCard(name, st, untagged){
+  return `<button class="tov ${untagged?'untag':''}" ${untagged?'':`data-tov="${esc(name)}"`}>
+    <div class="th"><b>${esc(name)}</b><small>收藏中 ${st.nC} 件 · 已售出 ${st.nS} 件</small></div>
+    <div class="big"><label>收藏中物品总价值（按买入价）</label>${moneyMap(st.value)}</div>
+    <div class="row2"><span>买入合计 ${moneyMap(st.buy)}</span><span class="in">卖出合计 ${moneyMap(st.sell)}</span></div>
+    ${st.noPrice?`<div class="warn">有 ${st.noPrice} 件收藏中的物品没填买入价，未计入</div>`:''}
+  </button>`;
+}
+function renderTagOverview(){
+  const tags = allTags();
+  let rows = tags.map((t,k)=>({t, k, st: tagStats(items.filter(i=>(i.tags||[]).includes(t)))}));
+  if (!TSORTS[S.tsort]) S.tsort='order';
+  const cmp = {order:(a,b)=>a.k-b.k, value:(a,b)=>mapTotal(b.st.value)-mapTotal(a.st.value)||a.k-b.k,
+    count:(a,b)=>b.st.n-a.st.n||a.k-b.k, sell:(a,b)=>mapTotal(b.st.sell)-mapTotal(a.st.sell)||a.k-b.k}[S.tsort];
+  rows.sort(cmp);
+  const untagged = items.filter(i=>!(i.tags||[]).length);
+  let h = `
+  <div class="seg lm">
+    <button data-lmode="all">全部日期</button>
+    <button data-lmode="month">按月查看</button>
+    <button data-lmode="tags" class="on">标签总览</button>
+  </div>
+  <div class="sum"><div><label>全部收藏中物品总价值</label>${sumHTML(tagStats(items).value,'')}</div></div>
+  <div class="filters ls" style="margin-bottom:12px">
+    <label class="pick"><span>排序：${TSORTS[S.tsort]}</span>${ICON.down}
+      <select id="tsortSel">${Object.entries(TSORTS).map(([k,v])=>`<option value="${k}" ${S.tsort===k?'selected':''}>${v}</option>`).join('')}</select></label>
+  </div>`;
+  if (!rows.length && !untagged.length) return h + `<div class="empty">${ICON.receipt}还没有物品</div>`;
+  h += rows.map(r=>tovCard(r.t, r.st)).join('');
+  if (untagged.length) h += tovCard('未加标签', tagStats(untagged), true);
+  h += `<p style="font-size:12px;color:var(--sub);margin:6px 2px 20px;line-height:1.5">一件物品有多个标签时，会分别计入每个标签，所以各标签相加可能大于总数。点标签卡片可查看它的收支明细。</p>`;
+  return h;
+}
 function renderLedger(){
+  if (S.lmode==='tags') return renderTagOverview();
   const [y,m] = S.month.split('-');
   const tags = allTags(); if (S.ltag!=='全部' && !tags.includes(S.ltag)) S.ltag='全部';
   const all = entries().filter(e => S.ltag==='全部' || (e.item.tags||[]).includes(S.ltag));
@@ -556,12 +630,21 @@ function renderLedger(){
   const inc={}, exp={}, tinc={}, texp={};
   month.forEach(e=>{ const t = e.type==='sell'?inc:exp; t[e.cur]=(t[e.cur]||0)+e.amt; });
   all.forEach(e=>{ const t = e.type==='sell'?tinc:texp; t[e.cur]=(t[e.cur]||0)+e.amt; });
+  const LS = {
+    dateDesc:(a,b)=>b.date.localeCompare(a.date) || (b.item.createdAt-a.item.createdAt),
+    dateAsc:(a,b)=>a.date.localeCompare(b.date) || (a.item.createdAt-b.item.createdAt),
+    amtDesc:(a,b)=>b.amt-a.amt || b.date.localeCompare(a.date),
+    amtAsc:(a,b)=>a.amt-b.amt || b.date.localeCompare(a.date),
+  };
+  if (!LS[S.lsort]) S.lsort='dateDesc';
+  const byDate = S.lsort.startsWith('date');
   const shown = month.filter(e => S.lf==='all' || (S.lf==='sell'&&e.type==='sell') || (S.lf==='buy'&&e.type==='buy'))
-    .sort((a,b)=>b.date.localeCompare(a.date) || (b.item.createdAt-a.item.createdAt));
+    .sort(LS[S.lsort]);
   let h = `
   <div class="seg lm">
     <button data-lmode="all" class="${byMonth?'':'on'}">全部日期</button>
     <button data-lmode="month" class="${byMonth?'on':''}">按月查看</button>
+    <button data-lmode="tags">标签总览</button>
   </div>
   ${byMonth?`<div class="month">
     <button class="arrow" data-mon="-1">${ICON.back}</button>
@@ -582,15 +665,19 @@ function renderLedger(){
     <button data-lf="all" class="${S.lf==='all'?'on':''}">全部</button>
     <button data-lf="sell" class="${S.lf==='sell'?'on':''}">卖出</button>
     <button data-lf="buy" class="${S.lf==='buy'?'on':''}">买入</button>
+  </div>
+  <div class="filters ls">
+    <label class="pick"><span>排序：${LSORTS[S.lsort]}</span>${ICON.down}
+      <select id="lsortSel">${Object.entries(LSORTS).map(([k,v])=>`<option value="${k}" ${S.lsort===k?'selected':''}>${v}</option>`).join('')}</select></label>
   </div>`;
   if (!shown.length) return h + `<div class="empty">${ICON.receipt}${S.ltag!=='全部'?`「${esc(S.ltag)}」${byMonth?'本月':''}暂无记录`:'暂无记录'}</div>`;
   let last='';
   for (const e of shown){
-    if (e.date!==last){ last=e.date; const d=new Date(e.date+'T00:00:00'); h += `<div class="day"><span>${e.date.slice(0,4)!==today().slice(0,4)?e.date.slice(0,4)+'年':''}${+e.date.slice(5,7)}月${+e.date.slice(8)}日 星期${'日一二三四五六'[d.getDay()]}</span></div>`; }
+    if (byDate && e.date!==last){ last=e.date; const d=new Date(e.date+'T00:00:00'); h += `<div class="day"><span>${e.date.slice(0,4)!==today().slice(0,4)?e.date.slice(0,4)+'年':''}${+e.date.slice(5,7)}月${+e.date.slice(8)}日 星期${'日一二三四五六'[d.getDay()]}</span></div>`; }
     const i=e.item;
     h += `<button class="entry" data-open="${esc(i.id)}">
       <div class="thumb" ${thumbAttr(i)}></div>
-      <div class="nm"><b>${esc(i.name||'未命名')}</b><span>${e.type==='sell'?'卖出':'买入'}${(i.tags||[]).length?' · '+esc(i.tags.join(' / ')):''}</span></div>
+      <div class="nm"><b>${esc(i.name||'未命名')}</b><span>${byDate?'':`<span class="dt">${fmtDate(e.date)}</span> · `}${e.type==='sell'?'卖出':'买入'}${(i.tags||[]).length?' · '+esc(i.tags.join(' / ')):''}</span></div>
       <div class="amt ${e.type==='sell'?'in':''}">${e.type==='sell'?'+':'-'}${money2(e.amt,e.cur)}</div>
     </button>`;
   }
@@ -613,7 +700,7 @@ document.querySelector('.tabbar').addEventListener('click', e=>{
 $('#fab').onclick = () => openEditor(null);
 
 $('#main').addEventListener('click', async e=>{
-  const el = e.target.closest('[data-act],[data-view],[data-seg],[data-cat],[data-open],[data-del],[data-mon],[data-lf],[data-ltag],[data-lmode]');
+  const el = e.target.closest('[data-act],[data-view],[data-seg],[data-cat],[data-open],[data-del],[data-mon],[data-lf],[data-ltag],[data-lmode],[data-tov]');
   if (!el) return;
   const d = el.dataset;
   if (d.act==='settings'){ openSettings(); return; }
@@ -624,7 +711,8 @@ $('#main').addEventListener('click', async e=>{
   else if (d.cat){ S.cat=d.cat; window.scrollTo(0,0); }
   else if (d.lf){ S.lf=d.lf; }
   else if (d.ltag){ S.ltag=d.ltag; }
-  else if (d.lmode){ S.lmode=d.lmode; }
+  else if (d.lmode){ S.lmode=d.lmode; window.scrollTo(0,0); }
+  else if (d.tov){ S.lmode='all'; S.ltag=d.tov; window.scrollTo(0,0); }
   else if (d.mon){ const [y,m]=S.month.split('-').map(Number); const dt=new Date(y,m-1+Number(d.mon),1); S.month=dt.getFullYear()+'-'+pad(dt.getMonth()+1); }
   else if (d.open){ openEditor(items.find(i=>i.id===d.open)); return; }
   else if (d.del){
@@ -643,6 +731,8 @@ $('#main').addEventListener('compositionend', e=>{
 });
 $('#main').addEventListener('change', e=>{
   if (e.target.id==='sortSel'){ S.sort=e.target.value; render(); }
+  if (e.target.id==='lsortSel'){ S.lsort=e.target.value; render(); }
+  if (e.target.id==='tsortSel'){ S.tsort=e.target.value; render(); }
   if (e.target.id==='monSel' && e.target.value){ S.month=e.target.value; render(); }
 });
 
