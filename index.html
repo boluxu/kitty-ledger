@@ -709,14 +709,14 @@ $('#main').addEventListener('click', async e=>{
   if (d.act==='settings'){ openSettings(); return; }
   if (d.act==='total'){ S.showTotal=!S.showTotal; render(); return; }
   if (d.act==='search'){ S.searching=!S.searching; if(!S.searching) S.q=''; render(); if(S.searching) $('#q').focus(); return; }
-  if (d.view){ S.view=d.view; }
+  if (d.view){ S.view=d.view; window.scrollTo(0,0); }
   else if (d.seg){ S.seg=d.seg; window.scrollTo(0,0); }
   else if (d.cat){ S.cat=d.cat; window.scrollTo(0,0); }
-  else if (d.lf){ S.lf=d.lf; }
-  else if (d.ltag){ S.ltag=d.ltag; }
+  else if (d.lf){ S.lf=d.lf; window.scrollTo(0,0); }
+  else if (d.ltag){ S.ltag=d.ltag; window.scrollTo(0,0); }
   else if (d.lmode){ S.lmode=d.lmode; window.scrollTo(0,0); }
   else if (d.tov){ S.lmode='all'; S.ltag=d.tov; window.scrollTo(0,0); }
-  else if (d.mon){ const [y,m]=S.month.split('-').map(Number); const dt=new Date(y,m-1+Number(d.mon),1); S.month=dt.getFullYear()+'-'+pad(dt.getMonth()+1); }
+  else if (d.mon){ const [y,m]=S.month.split('-').map(Number); const dt=new Date(y,m-1+Number(d.mon),1); S.month=dt.getFullYear()+'-'+pad(dt.getMonth()+1); window.scrollTo(0,0); }
   else if (d.open){ openEditor(items.find(i=>i.id===d.open)); return; }
   else if (d.del){
     const it = items.find(i=>i.id===d.del); if (!it) return;
@@ -733,10 +733,10 @@ $('#main').addEventListener('compositionend', e=>{
   if (e.target.id==='q'){ S.q=e.target.value; refreshList(); }
 });
 $('#main').addEventListener('change', e=>{
-  if (e.target.id==='sortSel'){ S.sort=e.target.value; render(); }
-  if (e.target.id==='lsortSel'){ S.lsort=e.target.value; render(); }
-  if (e.target.id==='tsortSel'){ S.tsort=e.target.value; render(); }
-  if (e.target.id==='monSel' && e.target.value){ S.month=e.target.value; render(); }
+  if (e.target.id==='sortSel'){ S.sort=e.target.value; window.scrollTo(0,0); render(); }
+  if (e.target.id==='lsortSel'){ S.lsort=e.target.value; window.scrollTo(0,0); render(); }
+  if (e.target.id==='tsortSel'){ S.tsort=e.target.value; window.scrollTo(0,0); render(); }
+  if (e.target.id==='monSel' && e.target.value){ S.month=e.target.value; window.scrollTo(0,0); render(); }
 });
 
 /* ================= editor =================
