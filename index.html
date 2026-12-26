@@ -686,9 +686,12 @@ function renderLedger(){
 
 /* ================= render & events ================= */
 function render(){
-  const main = $('#main');
+  const main = $('#main'), y = window.scrollY;
+  main.style.minHeight = main.offsetHeight + 'px';   /* keep page height so the browser doesn't clamp scroll to 0 */
   main.innerHTML = S.tab==='cabinet' ? renderCabinet() : renderLedger();
   if (S.tab==='cabinet') vlMount(); else { VL.box=null; observeThumbs(main); }
+  main.style.minHeight = '';
+  if (y) { window.scrollTo(0, y); if (S.tab==='cabinet') vlUpdate(); }
   $('#tab-cabinet').classList.toggle('on', S.tab==='cabinet');
   $('#tab-ledger').classList.toggle('on', S.tab==='ledger');
   saveUI();
@@ -859,7 +862,7 @@ sheet.addEventListener('click', async e=>{
   }
   else if (el.id==='eSave'){
     busy=true; el.textContent='保存中…';
-    try { const it = await saveDraft(); S.seg = it.status; closeEditor(); render(); toast('已保存'); }
+    try { const it = await saveDraft(); if (S.seg!==it.status){ S.seg = it.status; window.scrollTo(0,0); } closeEditor(); render(); toast('已保存'); }
     catch(err){ alert('保存失败：'+err.message); el.textContent='保存'; }
     finally { busy=false; }
     return;
